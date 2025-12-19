@@ -197,7 +197,10 @@ func runRoot(cmd *cobra.Command, args []string) {
 	socketHub := server.NewSocketHub()
 	httpd := server.NewHTTPd(fmt.Sprintf(":%d", conf.Network.Port), socketHub, customCssFile)
 
-	// start serving in background, watch for “routine‐only” errors
+	// Register charger recovery endpoint early (before site setup)
+	httpd.RegisterRecoveryHandler()
+
+	// start serving in background, watch for "routine‐only" errors
 	go func() {
 		if err := wrapFatalError(httpd.Server.ListenAndServe()); err != nil && err != http.ErrServerClosed {
 			log.FATAL.Println(err)

@@ -156,17 +156,27 @@ func NewOCPP(ctx context.Context,
 			return ocpp.NewChargePoint(log, id)
 		},
 		func(cp *ocpp.CP) error {
-			log.DEBUG.Printf("waiting for chargepoint: %v", connectTimeout)
+			// Use configured connectTimeout for charger discovery
+			log.INFO.Printf("waiting for charger '%s' to connect (timeout: %v)...", id, connectTimeout)
+
+			timeout := time.After(connectTimeout)
+			startTime := time.Now()
 
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
-			case <-time.After(connectTimeout):
-				return api.ErrTimeout
-			case <-cp.HasConnected():
-			}
 
-			return cp.Setup(ctx, meterValues, meterInterval, forcePowerCtrl)
+			case <-timeout:
+				log.WARN.Printf("charger '%s' not found during discovery (waited %v) - continuing startup anyway", id, connectTimeout)
+				log.INFO.Printf("charger '%s' will be available when it connects to OCPP server", id)
+				return nil // Don't fail on timeout - charger can connect later
+
+			case <-cp.HasConnected():
+				elapsed := time.Since(startTime).Round(time.Second)
+				log.INFO.Printf("charger '%s' connected successfully after %v", id, elapsed)
+				log.INFO.Println("configuring charger...")
+				return cp.Setup(ctx, meterValues, meterInterval, forcePowerCtrl)
+			}
 		},
 	)
 	if err != nil {

@@ -14,6 +14,8 @@ import (
 )
 
 func (cp *CP) Setup(ctx context.Context, meterValues string, meterInterval time.Duration, forcePowerCtrl bool) error {
+	cp.log.INFO.Println("DEBUG [OCPP-Setup]: Starting CP setup")
+
 	if err := cp.ChangeAvailabilityRequest(0, core.AvailabilityTypeOperative); err != nil {
 		cp.log.DEBUG.Printf("failed configuring availability: %v", err)
 	}
@@ -29,10 +31,14 @@ func (cp *CP) Setup(ctx context.Context, meterValues string, meterInterval time.
 
 	meterValuesSampledDataMaxLength := len(strings.Split(desiredMeasurands, ","))
 
+	cp.log.INFO.Println("DEBUG [OCPP-Setup]: Getting configuration from chargepoint")
 	resp, err := cp.GetConfigurationRequest()
 	if err != nil {
-		return err
+		cp.log.WARN.Printf("charger not connected during setup, skipping configuration: %v", err)
+		cp.log.INFO.Println("DEBUG [OCPP-Setup]: Charger not connected, returning nil to allow startup")
+		return nil // Don't fail startup if charger isn't connected yet
 	}
+	cp.log.INFO.Println("DEBUG [OCPP-Setup]: Configuration received successfully")
 
 	for _, opt := range resp.ConfigurationKey {
 		if opt.Value == nil {

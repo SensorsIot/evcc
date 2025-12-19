@@ -13,6 +13,11 @@
 				<TopNavigationArea :notifications="notifications" />
 			</div>
 			<HemsWarning :circuits="circuits" />
+			<ChargerRecoveryWarning
+				v-if="showChargerRecovery"
+				:chargerId="firstDisconnectedChargerId"
+				:visible="true"
+			/>
 			<Energyflow v-if="!setupRequired && !hasFatalError" v-bind="energyflow" />
 		</div>
 		<div class="d-flex flex-column justify-content-between content-area">
@@ -79,6 +84,7 @@ import "@h2d2/shopicons/es/regular/arrowup";
 import TopNavigationArea from "../Top/TopNavigationArea.vue";
 import Energyflow from "../Energyflow/Energyflow.vue";
 import HemsWarning from "../HemsWarning.vue";
+import ChargerRecoveryWarning from "../ChargerRecoveryWarning.vue";
 import Loadpoints from "../Loadpoints/Loadpoints.vue";
 import Footer from "../Footer/Footer.vue";
 import formatter from "@/mixins/formatter";
@@ -97,6 +103,7 @@ import type {
 	Sponsor,
 	FatalError,
 	EvOpt,
+	Ocpp,
 } from "@/types/evcc";
 import store from "@/store";
 import type { Grid } from "./types";
@@ -108,6 +115,7 @@ export default defineComponent({
 		Energyflow,
 		Footer,
 		HemsWarning,
+		ChargerRecoveryWarning,
 		TopNavigationArea,
 		WelcomeIcons,
 	},
@@ -165,6 +173,7 @@ export default defineComponent({
 		circuits: Object as PropType<Record<string, Circuit>>,
 		telemetry: Boolean,
 		evopt: { type: Object as PropType<EvOpt> },
+		ocpp: { type: Object as PropType<Ocpp> },
 	},
 	computed: {
 		loadpoints() {
@@ -221,6 +230,20 @@ export default defineComponent({
 			return this.fatal.map(({ error, class: errorClass }) =>
 				errorClass ? `${errorClass}: ${error}` : error
 			);
+		},
+		disconnectedChargers() {
+			if (!this.ocpp?.status?.stations) {
+				return [];
+			}
+			return this.ocpp.status.stations.filter(
+				(station) => station.status !== "connected"
+			);
+		},
+		showChargerRecovery() {
+			return this.disconnectedChargers.length > 0;
+		},
+		firstDisconnectedChargerId() {
+			return this.disconnectedChargers[0]?.id || "";
 		},
 	},
 	methods: {

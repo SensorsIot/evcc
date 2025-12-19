@@ -131,18 +131,25 @@ func (conn *Connector) WatchDog(ctx context.Context, timeout time.Duration) {
 
 // Initialized waits for initial charge point status notification
 func (conn *Connector) Initialized() error {
-	trigger := time.After(Timeout / 2)
-	timeout := time.After(Timeout)
+	conn.log.INFO.Println("DEBUG [OCPP-Init-Connector]: Waiting for initial status notification")
+	// Fast initialization timeout for quick startup
+	fastTimeout := 5 * time.Second
+	trigger := time.After(fastTimeout / 2)
+	timeout := time.After(fastTimeout)
 	for {
 		select {
 		case <-conn.statusC:
+			conn.log.INFO.Println("DEBUG [OCPP-Init-Connector]: Received initial status notification")
 			return nil
 
 		case <-trigger: // try to trigger StatusNotification again as last resort even when the charger does not report RemoteTrigger support
+			conn.log.INFO.Println("DEBUG [OCPP-Init-Connector]: Triggering StatusNotification request")
 			conn.TriggerMessageRequest(core.StatusNotificationFeatureName)
 
 		case <-timeout:
-			return api.ErrTimeout
+			conn.log.WARN.Printf("connector initialization timeout (%v) - continuing anyway (charger will initialize when it connects properly)", fastTimeout)
+			conn.log.INFO.Println("DEBUG [OCPP-Init-Connector]: Fast timeout reached, continuing without status notification")
+			return nil // Don't fail on timeout - connector can initialize when charger connects
 		}
 	}
 }

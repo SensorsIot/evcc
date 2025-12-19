@@ -223,6 +223,25 @@ func (s *HTTPd) RegisterSiteHandlers(site site.API, valueChan chan<- util.Param)
 	}
 }
 
+// RegisterRecoveryHandler registers the charger recovery endpoint early in startup
+func (s *HTTPd) RegisterRecoveryHandler() {
+	router := s.Server.Handler.(*mux.Router)
+
+	// api
+	api := router.PathPrefix("/api").Subrouter()
+	api.Use(jsonHandler)
+	api.Use(handlers.CompressHandler)
+	api.Use(handlers.CORS(
+		handlers.AllowedHeaders([]string{"Content-Type"}),
+	))
+
+	// Register recovery endpoint
+	api.Methods("POST", "OPTIONS").Path("/wipe-chargers").Handler(http.HandlerFunc(wipeChargersHandler))
+
+	log := util.NewLogger("httpd")
+	log.INFO.Println("Charger recovery endpoint registered at /api/wipe-chargers")
+}
+
 // RegisterSystemHandler provides system level handlers
 func (s *HTTPd) RegisterSystemHandler(site *core.Site, pub publisher, cache *util.ParamCache, auth auth.Auth, shutdown func(), configFile string) {
 	router := s.Server.Handler.(*mux.Router)
